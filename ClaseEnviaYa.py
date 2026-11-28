@@ -47,9 +47,9 @@ class AppEnviaYa:
     num_envios: int
 
     # CONSTANTES
-    ARCHIVO_USUARIOS = "datos_usuarios.npy"
-    ARCHIVO_ZONAS = "datos_zonas.npy"
-    ARCHIVO_ENVIOS = "datos_envios.npy"
+    ARCHIVO_USUARIOS = "privado/datos_usuarios.npy"
+    ARCHIVO_ZONAS = "privado/datos_zonas.npy"
+    ARCHIVO_ENVIOS = "privado/datos_envios.npy"
 
     MAX_USUARIOS = 20
     MAX_ZONAS = 10
