@@ -348,7 +348,6 @@ class AppEnviaYa:
                 continuar = input("Usuario o contraseña incorrectos. Desea intentar otra vez? (si/no): ")
 
 
-
     def consultar_zona(self) -> None:
         """
             El método consultar_zona usa un bucle for para buscar en el arreglo de zonas por zonas no vacias. En caso de encontrarlas (cont > 0),
@@ -1009,20 +1008,17 @@ class AppEnviaYa:
                 if ((self.lista_envios[i].estado < Envio.ESTADO_ENTREGADO) and (hoy > self.lista_envios[i].fecha_estimada_entrega)):
                     cont +=1
 
-                    print(f"\nEnvío atrasado {cont}")
+                    print(f"\nEnvío atrasado {cont}\n")
                     print(f"\tNombre del cliente asociado: {self.lista_envios[i].cliente.nombre}")
+                    print(f"\tId del envio: {self.lista_envios[i].id_envio}")
                     print(f"\tNombre del destinatario: {self.lista_envios[i].nombre_destinatario}")
-                    print(f"\tPeso del paquete: {self.lista_envios[i].peso_paquete}")
-                    print(f"\tAlto del paquete: {self.lista_envios[i].alto}")
-                    print(f"\nAncho del paquete: {self.lista_envios[i].ancho}")
-                    print(f"\tLargo del paquete: {self.lista_envios[i].largo}")
-                    print(f"\tValor declarado: {self.lista_envios[i].valor_declarado}")
-                    if self.lista_envios[i].tipo_envio == Envio.TIPO_ESTANDAR:
-                        print("Tipo de envio: estandar")
-                    else:
-                        print("Tipo de envio: express")
 
-                    print(f"Zona asociada: {self.lista_envios[i].zona.nombre}")
+                    if self.lista_envios[i].tipo_envio == Envio.TIPO_ESTANDAR:
+                        print("\tTipo de envio: estandar")
+                    else:
+                        print("\tTipo de envio: express")
+
+                    print(f"\tZona asociada: {self.lista_envios[i].zona.nombre}")
 
                     txt = "Estado: "
                     match self.lista_envios[i].estado:
@@ -1034,25 +1030,14 @@ class AppEnviaYa:
                             txt += "En transito"
                         case Envio.ESTADO_REPARTO:
                             txt += "En reparto"
-                    print(txt)
-
-
+                    print(f"\t{txt}")
 
                     if self.lista_envios[i].estado != Envio.ESTADO_CANCELADO:
                         if self.lista_envios[i].estado >= Envio.ESTADO_TRANSITO:
-                            print(f"Mensajero asignado: {self.lista_envios[i].mensajero.nombre}")
-                        print(f"costo del envio: {self.lista_envios[i].costo_envio}")
-                        print(f"costo del transporte: {self.lista_envios[i].costo_transporte}")
-                        #se quita condicional de estado == 6 puesto que nunca se va a cumplir
+                            print(f"\tMensajero asignado: {self.lista_envios[i].mensajero.nombre}")
+                        print(f"\tCosto del envio: {self.lista_envios[i].costo_envio}")
 
-                        if self.lista_envios[i].usa_seguro:
-                            print("El envio dispone de seguro")
-                            print(f"\tEl valor del seguro es de: {self.lista_envios[i].valor_seguro}")
-                        else:
-                            print("\tEl envio no dispone de seguro")
-                    print(f"Id del envio: {self.lista_envios[i].id_envio}")
-                    print(f"Fecha de creación: {self.lista_envios[i].fecha_creacion}")
-                    print(f"Fecha estimada de entrega: {self.lista_envios[i].fecha_estimada_entrega}")
+                    print(f"\tFecha estimada de entrega: {self.lista_envios[i].fecha_estimada_entrega}")
 
 
         if (cont == 0):
