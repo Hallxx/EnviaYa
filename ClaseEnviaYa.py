@@ -4,12 +4,12 @@ from ClaseHistorial import *
 from ClaseZona import *
 from ClaseUsuario import *
 from ClaseEnvio import *
+from conexion_supabase import supabase
 
 class AppEnviaYa:
 
     """
-    La clase AppEnviaYa representa la app que maneja la mayor parte de la lógica del sistema. Contempla los siguientes métodos: main,
-    registrar_usuario, iniciar_sesion, consultar_zona, revisar_historial_envios
+    La clase AppEnviaYa representa la app que maneja la mayor parte de la lógica del sistema. 
 
     ATRIBUTOS:
     lista_usuarios: Arreglo de usuarios del sistema
@@ -57,14 +57,19 @@ class AppEnviaYa:
 
     def __init__(self):
 
-        # Carga los usuarios, zonas y envíos almacenados en sus archivos correspondientes
-        self.lista_usuarios, self.num_usuarios = self.cargar_datos(self.ARCHIVO_USUARIOS, self.MAX_USUARIOS)
-        self.lista_zonas, self.num_zonas = self.cargar_datos(self.ARCHIVO_ZONAS, self.MAX_ZONAS)
-        self.lista_envios, self.num_envios = self.cargar_datos(self.ARCHIVO_ENVIOS, self.MAX_ENVIOS)
+            # Carga los usuarios, zonas y envíos almacenados en sus archivos correspondientes
+            # self.lista_usuarios, self.num_usuarios = self.cargar_datos(self.ARCHIVO_USUARIOS, self.MAX_USUARIOS)
+            # self.lista_zonas, self.num_zonas = self.cargar_datos(self.ARCHIVO_ZONAS, self.MAX_ZONAS)
+            # self.lista_envios, self.num_envios = self.cargar_datos(self.ARCHIVO_ENVIOS, self.MAX_ENVIOS)
 
-        # self.lista_envios = np.full((20),fill_value= None, dtype=Envio)
-        # self.lista_usuarios = np.full((20),fill_value= None, dtype=Usuario)
-        # self.lista_zonas = np.full((10),fill_value= None, dtype=Zona)
+        # Carga los usuarios, zonas y envíos desde Supabase
+        self.lista_zonas, self.num_zonas = self.cargar_zonas()
+        self.lista_usuarios, self.num_usuarios = self.cargar_usuarios()
+        self.lista_envios, self.num_envios = self.cargar_envios()
+
+            # self.lista_envios = np.full((20),fill_value= None, dtype=Envio)
+            # self.lista_usuarios = np.full((20),fill_value= None, dtype=Usuario)
+            # self.lista_zonas = np.full((10),fill_value= None, dtype=Zona)
         self.usuario_actual = -1
         
         # Bucle para tener la cantidad actual de mensajeros almacenada
@@ -101,31 +106,205 @@ class AppEnviaYa:
                 print("Ha habido un error al guardar la primera zona.")
 
 
-    def cargar_datos(self, archivo: str, num_max_datos: int) -> tuple[np.ndarray, int]:
-        """ Este método carga los datos de un archivo, en un arreglo específico
+    # def cargar_datos(self, archivo: str, num_max_datos: int) -> tuple[np.ndarray, int]:
+    #     """ 
+    #           Este método fue reemplazado por cargar_zonas,cargar_usuarios,cargar_envios porque paso de trabajarse con archivos tipo npy a    supabase
 
-            PARAMS
-                archivo = URL relativa del archivo a abrir
-                num_max_datos = indica el tamaño máximo de datos que almacena el arreglo
+    #          Este método carga los datos de un archivo, en un arreglo específico
+
+    #         PARAMS
+    #             archivo = URL relativa del archivo a abrir
+    #             num_max_datos = indica el tamaño máximo de datos que almacena el arreglo
+
+    #         RETURNS
+    #             arreglo_de_datos = arreglo con los datos cargados
+    #             num_datos = cantidad de datos cargados en el arreglo
+    #     """
+    #     try:
+    #         arreglo_de_datos = np.load(archivo, allow_pickle=True)
+    #         i = 0
+    #         while (arreglo_de_datos[i] != None):
+    #             i += 1
+    #         return arreglo_de_datos, i
+    #     except (FileNotFoundError, EOFError):
+    #         print (f"No se pudo cargar el archivo {archivo}. Se creó un arreglo de datos vacío!")
+    #         arreglo_de_datos = np.full((num_max_datos), fill_value=None, dtype=object)
+    #         return arreglo_de_datos, 0
+
+    def cargar_zonas(self) -> tuple[np.ndarray, int]:
+        """ Este método carga los datos correspondientes a las zonas del sistema
 
             RETURNS
-                arreglo_de_datos = arreglo con los datos cargados
-                num_datos = cantidad de datos cargados en el arreglo
+                arreglo = arreglo de las zonas con sus datos
+                min(len(filas), self.MAX_ZONAS) = cantidad de datos cargados en el arreglo
         """
-        try:
-            arreglo_de_datos = np.load(archivo, allow_pickle=True)
-            i = 0
-            while (arreglo_de_datos[i] != None):
-                i += 1
-            return arreglo_de_datos, i
-        except (FileNotFoundError, EOFError):
-            print (f"No se pudo cargar el archivo {archivo}. Se creó un arreglo de datos vacío!")
-            arreglo_de_datos = np.full((num_max_datos), fill_value=None, dtype=object)
-            return arreglo_de_datos, 0
+        
+        arreglo = np.full((self.MAX_ZONAS), fill_value=None, dtype=object)
+        respuesta = supabase.table("zonas").select("*").execute()
+        filas = respuesta.data or []
+
+        for i, f in enumerate(filas):
+            if i >= self.MAX_ZONAS:
+                break
+            z = Zona()
+            z.nombre = f["nombre"]
+            z.descripcion = f["descripcion"]
+            z.activa = bool(f["activa"])
+            z.valor_por_kg_estandar = float(f["valor_por_kg_estandar"])
+            z.dias_habiles_estandar = int(f["dias_habiles_estandar"])
+            z.valor_por_kg_express = float(f["valor_por_kg_express"])
+            z.dias_habiles_express = int(f["dias_habiles_express"])
+            arreglo[i] = z
+
+        return arreglo, min(len(filas), self.MAX_ZONAS)
+    
+
+    def cargar_usuarios(self) -> tuple[np.ndarray, int]:
+        """ Este método carga los datos correspondientes a las zonas del sistema
+
+            RETURNS
+                arreglo = arreglo de los usuarios con sus datos
+                min(len(filas), self.MAX_USUARIOS) = cantidad de datos cargados en el arreglo
+        """
+
+        arreglo = np.full((self.MAX_USUARIOS), fill_value=None, dtype=object)
+        respuesta = supabase.table("usuarios").select("*").execute()
+        filas = respuesta.data or []
+
+        for i, f in enumerate(filas):
+            if i >= self.MAX_USUARIOS:
+                break
+            u = Usuario(
+                nombre=f["nombre"],
+                id_usuario=int(f["id_usuario"]),
+                tipo_usuario=int(f["tipo_usuario"]),
+                correo=f["correo"],
+                telefono=int(f["telefono"]),
+                direccion=f["direccion"],
+                contrasenna=f["contrasenna"],
+                placa_vehiculo=f.get("placa_vehiculo") or "",
+                zona_atiende=f.get("zona_atiende") or "",
+                cant_envas = int(f.get("cant_envas") or 0),
+                cantidad_entregas_exitosas = int(f.get("cantidad_entregas_exitosas") or 0)
+            )
+            arreglo[i] = u
+
+        return arreglo, min(len(filas), self.MAX_USUARIOS)
+
+    def _convertir_fecha(self, valor) -> dt.date:
+        """ Convierte una fecha que viene de Supabase como texto en un objeto de fecha con el formato correcto
+
+            PARAMS
+                valor = valor a convertir en formato fecha
+            RETURNS
+                dt.date.fromisoformat(str(valor)[:10]) = la fecha en el formato adecaudo
+        """
+        if not valor:
+            return None
+        texto = str(valor)[:10]
+        for formato in ("%Y-%m-%d", "%d/%m/%Y"):
+            try:
+                return dt.datetime.strptime(texto, formato).date()
+            except ValueError:
+                continue
+        return None
+
+    def _buscar_usuario(self, id_usuario):
+        """ Busca un determinado usuario por su id, ya sea el cliente o el mensajero asociado
+
+            PARAMS
+                id_usuario = id del usuario a buscar
+            RETURNS
+                u = usuario asociado con el id que coincide
+        """
+
+        if id_usuario is None:
+            return None
+        for u in self.lista_usuarios:
+            if u is not None and u.id_usuario == int(id_usuario):
+                return u
+        return None
+
+    def _buscar_zona(self, nombre_zona):
+        """ Busca una zona por su nombre
+
+            PARAMS
+                nombre_zona = nombre de la zona a buscar
+            RETURNS
+               z = zona con el nombre que coincide
+        """
+
+        if not nombre_zona:
+            return None
+        for z in self.lista_zonas:
+            if z is not None and z.nombre == nombre_zona:
+                return z
+        return None
+
+    def cargar_envios(self) -> tuple[np.ndarray, int]:
+        """ Este método carga los datos correspondientes a las zonas del sistema
+
+            RETURNS
+                arreglo = arreglo de los usuarios con sus datos
+                min(len(filas), self.MAX_USUARIOS) = cantidad de datos cargados en el arreglo
+        """
+                
+        arreglo = np.full((self.MAX_ENVIOS), fill_value=None, dtype=object)
+        respuesta = supabase.table("envios").select("*").execute()
+        filas = respuesta.data or []
+
+        for i, f in enumerate(filas):
+            if i >= self.MAX_ENVIOS:
+                break
+            e = Envio()
+            e.id_envio = int(f["id_envio"])
+            e.peso_paquete = float(f["peso_paquete"])
+            e.tipo_envio = int(f["tipo_envio"])
+            e.valor_declarado = float(f["valor_declarado"])
+            e.nombre_destinatario = f["nombre_destinatario"]
+            e.direccion_destinatario = f["direccion_destinatario"]
+            e.ciudad_destinatario = f["ciudad_destinatario"]
+            e.telefono_destinatario = int(f["telefono_destinatario"])
+            e.id_destinatario = int(f.get("id_destinatario") or 0)
+            e.alto = float(f["alto"])
+            e.ancho = float(f["ancho"])
+            e.largo = float(f["largo"])
+            e.costo_envio = float(f["costo_envio"])
+            e.usa_seguro = bool(f["usa_seguro"])
+            e.costo_transporte = float(f["costo_transporte"])
+            e.valor_seguro = float(f["valor_seguro"])
+            e.cargo_devolucion = float(f["cargo_devolucion"])
+            e.fecha_creacion = self._convertir_fecha(f.get("fecha_creacion"))
+            e.fecha_estimada_entrega = self._convertir_fecha(f.get("fecha_estimada_entrega"))
+            e.fecha_entrega_realizada = self._convertir_fecha(f.get("fecha_entrega_realizada"))
+            e.fecha_envio_devuelto = self._convertir_fecha(f.get("fecha_envio_devuelto"))
+            e.estado = int(f["estado"])
+            e.num_intentos_fallidos = int(f["num_intentos_fallidos"])
+
+            # Volvemos a enlazar objetos cliente, mensajero y zona usando las funciones para buscar cada uno por su id o nombre
+            e.cliente = self._buscar_usuario(f.get("cliente_id"))
+            e.mensajero = self._buscar_usuario(f.get("mensajero_id"))
+            e.zona = self._buscar_zona(f.get("zona_nombre"))
+
+            # Reconstruimos los historiales
+            historiales_json = f.get("historiales") or []
+            e.historiales = []
+            for h_dict in historiales_json:
+                h = Historial()
+                h.fecha = self._convertir_fecha(h_dict.get("fecha"))
+                h.observacion = h_dict.get("observacion") or ""
+                h.nombre_persona_recibe = h_dict.get("nombre_persona_recibe") or ""
+                h.documento_persona_recibe = int(h_dict.get("documento_persona_recibe") or 0)
+                h.entrega_fallida = bool(h_dict.get("entrega_fallida"))
+                e.historiales.append(h)
+
+            arreglo[i] = e
+
+        return arreglo, min(len(filas), self.MAX_ENVIOS)
 
 
     def guardar_datos(self, arreglo_de_datos: np.ndarray, archivo: str) -> bool:
-        """ Este método almacena los datos de un arreglo en un archivo
+        """ Guarda los datos del arreglo en la tabla correspondiente de Supabase.
 
             PARAMS
                 arreglo_de_datos = arreglo Numpy con los datos a alamcenar
@@ -136,11 +315,95 @@ class AppEnviaYa:
                 False si no logra almacenar los datos en el archivo
         """
         try:
-            np.save(archivo, arreglo_de_datos)
+            datos_subir = []
+
+            if archivo == self.ARCHIVO_ZONAS:
+                tabla = "zonas"
+                for z in arreglo_de_datos:
+                    if z is not None:
+                        datos_subir.append({
+                            "nombre": z.nombre,
+                            "descripcion": z.descripcion,
+                            "activa": bool(z.activa),
+                            "valor_por_kg_estandar": float(z.valor_por_kg_estandar),
+                            "dias_habiles_estandar": int(z.dias_habiles_estandar),
+                            "valor_por_kg_express": float(z.valor_por_kg_express),
+                            "dias_habiles_express": int(z.dias_habiles_express),
+                        })
+
+            elif archivo == self.ARCHIVO_USUARIOS:
+                tabla = "usuarios"
+                for u in arreglo_de_datos:
+                    if u is not None:
+                        datos_subir.append({
+                            "id_usuario": int(u.id_usuario),
+                            "nombre": u.nombre,
+                            "tipo_usuario": int(u.tipo_usuario),
+                            "correo": u.correo,
+                            "telefono": int(u.telefono),
+                            "direccion": u.direccion,
+                            "contrasenna": u.contrasenna,
+                            "placa_vehiculo": u.placa_vehiculo or "",
+                            "zona_atiende": u.zona_atiende or "",
+                            "cant_envas": int(getattr(u, "cant_envas", 0)),
+                            "cantidad_entregas_exitosas": int(getattr(u, "cantidad_entregas_exitosas", 0)),
+                        })
+
+            elif archivo == self.ARCHIVO_ENVIOS:
+                tabla = "envios"
+                for e in arreglo_de_datos:
+                    if e is not None:
+                        historiales_list = []
+                        for h in e.historiales:
+                            if h is not None:
+                                historiales_list.append({
+                                    "fecha": str(h.fecha) if h.fecha else None,
+                                    "observacion": h.observacion or "",
+                                    "nombre_persona_recibe": h.nombre_persona_recibe or "",
+                                    "documento_persona_recibe": int(h.documento_persona_recibe or 0),
+                                    "entrega_fallida": bool(h.entrega_fallida),
+                                })
+
+                        datos_subir.append({
+                            "id_envio": int(e.id_envio),
+                            "peso_paquete": float(e.peso_paquete),
+                            "tipo_envio": int(e.tipo_envio),
+                            "valor_declarado": float(e.valor_declarado),
+                            "nombre_destinatario": e.nombre_destinatario,
+                            "direccion_destinatario": e.direccion_destinatario,
+                            "ciudad_destinatario": e.ciudad_destinatario,
+                            "telefono_destinatario": int(e.telefono_destinatario),
+                            "id_destinatario": int(getattr(e, "id_destinatario", 0)),
+                            "alto": float(e.alto),
+                            "ancho": float(e.ancho),
+                            "largo": float(e.largo),
+                            "historiales": historiales_list,
+                            "costo_envio": float(e.costo_envio),
+                            "usa_seguro": bool(e.usa_seguro),
+                            "costo_transporte": float(e.costo_transporte),
+                            "valor_seguro": float(e.valor_seguro),
+                            "cargo_devolucion": float(e.cargo_devolucion),
+                            "fecha_creacion": str(e.fecha_creacion) if e.fecha_creacion else None,
+                            "fecha_estimada_entrega": str(e.fecha_estimada_entrega) if e.fecha_estimada_entrega else None,
+                            "fecha_entrega_realizada": str(e.fecha_entrega_realizada) if e.fecha_entrega_realizada else None,
+                            "fecha_envio_devuelto": str(e.fecha_envio_devuelto) if e.fecha_envio_devuelto else None,
+                            "cliente_id": int(e.cliente.id_usuario) if e.cliente else None,
+                            "mensajero_id": int(e.mensajero.id_usuario) if e.mensajero else None,
+                            "estado": int(e.estado),
+                            "num_intentos_fallidos": int(e.num_intentos_fallidos),
+                            "zona_nombre": e.zona.nombre if e.zona else None,
+                        })
+            else:
+                return False
+
+            if datos_subir:
+                supabase.table(tabla).upsert(datos_subir).execute()
             return True
-        except (FileNotFoundError, EOFError):
-            print (f"Error: no se pudieron almacenar los  datos en el archivo {archivo}.")
+
+        except Exception as err:
+            print(f"Error al guardar en Supabase ({archivo}): {err}")
             return False
+        
 
     def registrar_usuario(self)-> Usuario:
 
